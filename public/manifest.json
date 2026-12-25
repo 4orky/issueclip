@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "IssueClip",
+  "version": "0.1.0",
+  "description": "Clip GitHub Issues & PRs for AI — clean, redacted, on budget.",
+  "permissions": ["activeTab", "clipboardWrite", "storage"],
+  "host_permissions": ["https://github.com/*"],
+  "action": {
+    "default_popup": "src/popup/index.html",
+    "default_title": "IssueClip"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://github.com/*/*/issues/*",
+        "https://github.com/*/*/pull/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
