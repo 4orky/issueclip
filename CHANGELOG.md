@@ -20,3 +20,5 @@ Initial release.
 - Extraction on the current React GitHub Issue view, which previously missed the author, labels, and comments.
 - Pull Request titles that previously included branch and merge status text from the sticky header.
 - Empty entries from collapsed review threads, missing review timestamps, and display names shown instead of logins.
+
+- CI and the documented Node.js requirement now use Node.js 22 and 24. Vitest 5 and jsdom 31 do not run on Node.js 20, which made the Node.js 20 CI jobs fail.

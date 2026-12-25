@@ -10,7 +10,7 @@ cd issueclip
 npm ci
 ```
 
-Node.js 20 or newer is required.
+Node.js 22.12 or newer is required.
 
 ## Checks
 

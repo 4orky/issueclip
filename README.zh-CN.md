@@ -31,7 +31,7 @@ npm run build
 4. 打开一个 GitHub Issue 或 Pull Request，例如 `https://github.com/<owner>/<repo>/issues/<number>`。
 5. 点击页面右上角的 **IssueClip** 按钮，调整裁剪结果，然后复制或下载。
 
-构建需要 Node.js 20 或更高版本。扩展本身没有运行时依赖。
+构建和测试需要 Node.js 22.12 或更高版本。扩展本身没有运行时依赖。
 
 ## 离线演示
 

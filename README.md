@@ -31,7 +31,7 @@ npm run build
 4. Open a GitHub Issue or Pull Request, for example `https://github.com/<owner>/<repo>/issues/<number>`.
 5. Click the **IssueClip** button at the top right of the page, adjust the clip, then **Copy** or download it.
 
-Requirements: Node.js 20 or newer to build. The extension itself has no runtime dependencies.
+Requirements: Node.js 22.12 or newer to build and test. The extension itself has no runtime dependencies.
 
 ## Offline demo
 
