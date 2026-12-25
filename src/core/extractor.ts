@@ -78,11 +78,13 @@ function parseThreadUrl(url: string): { repo: string; number: number; kind: Thre
 
 function datetimeOf(el: Element | null): string {
   if (!el) return "";
-  return (
+  const stamped =
     el.getAttribute("datetime") ||
     el.querySelector("relative-time, time")?.getAttribute("datetime") ||
-    textOf(el)
-  );
+    "";
+  if (stamped) return stamped;
+  // React issue view renders <relative-time> without datetime; keep the visible date.
+  return textOf(el).replace(/^on\s+/i, "");
 }
 
 function hasBotBadge(root: Element): boolean {
@@ -177,21 +179,36 @@ function extractAnnotated(doc: Document, url: string): ExtractedThread | null {
   return thread;
 }
 
+function withoutScreenReaderText(el: Element): string {
+  const clone = el.cloneNode(true) as Element;
+  for (const sr of Array.from(clone.querySelectorAll(".sr-only"))) sr.remove();
+  return textOf(clone);
+}
+
 function githubTitle(doc: Document): string {
-  const el =
-    doc.querySelector(".js-issue-title") ||
-    doc.querySelector("bdi.js-issue-title") ||
-    doc.querySelector("[data-testid='issue-title']") ||
-    doc.querySelector("h1 .markdown-title") ||
-    doc.querySelector("[data-component='PH_Title']") ||
-    doc.querySelector("h1");
-  return textOf(el);
+  // React issue view: the title itself carries data-testid="issue-title".
+  const issueTitle = doc.querySelector("[data-testid='issue-title']");
+  if (issueTitle && textOf(issueTitle)) return textOf(issueTitle);
+  const classic = doc.querySelector(".js-issue-title") || doc.querySelector("bdi.js-issue-title");
+  if (classic && textOf(classic)) return textOf(classic);
+  // Current pull request header: <h1><span>title</span><span class="sr-only"> - #123</span></h1>.
+  // The sticky [data-component='PH_Title'] also contains branch names and status text,
+  // so it is only a fallback and only its title link is read.
+  const h1 = doc.querySelector("h1");
+  if (h1) {
+    const t = withoutScreenReaderText(h1);
+    if (t) return t;
+  }
+  const sticky = doc.querySelector("[data-component='PH_Title'] a, [data-component='PH_Title'] bdi");
+  if (sticky) return withoutScreenReaderText(sticky);
+  return "";
 }
 
 function githubState(doc: Document): string {
   const el =
     doc.querySelector(".State") ||
     doc.querySelector("[data-testid='header-state']") ||
+    doc.querySelector("[data-component='StateLabel']") ||
     doc.querySelector("[title^='Status:']");
   const raw = (el?.getAttribute("title") || textOf(el)).replace(/^Status:\s*/i, "").trim();
   return raw;
@@ -199,7 +216,7 @@ function githubState(doc: Document): string {
 
 function githubLabels(doc: Document): string[] {
   const nodes = doc.querySelectorAll(
-    ".js-issue-labels .IssueLabel, .js-issue-labels a, a.IssueLabel, [data-testid='issue-label']",
+    ".js-issue-labels .IssueLabel, .js-issue-labels a, a.IssueLabel, [data-testid='issue-label'], [data-testid='issue-labels'] a",
   );
   const labels: string[] = [];
   for (const n of Array.from(nodes)) {
@@ -223,7 +240,36 @@ function commentAuthor(comment: Element): string {
     comment.querySelector(".author") ||
     comment.querySelector("[data-testid='author']") ||
     comment.querySelector("a[data-hovercard-type='user']");
-  return textOf(el).replace(/^@/, "");
+  // Some accounts render as "Display Name (login)"; the profile link has the login.
+  return loginFromHref(el) || textOf(el).replace(/^@/, "");
+}
+
+/** Timestamp of a comment; review bodies keep their <relative-time> in a wrapper outside the body box. */
+function commentTime(comment: Element): string {
+  const own = datetimeOf(comment.querySelector("relative-time, time"));
+  if (own) return own;
+  // The review body box is itself a .timeline-comment-group, so start at the parent.
+  let wrapper = comment.parentElement?.closest(".js-comment, .js-comment-container, .timeline-comment-group") ?? null;
+  for (let depth = 0; wrapper && depth < 3; depth++) {
+    const t = wrapper.querySelector("relative-time[datetime], time[datetime]");
+    if (t) return t.getAttribute("datetime") || "";
+    wrapper = wrapper.parentElement?.closest(".js-comment, .js-comment-container, .timeline-comment-group") ?? null;
+  }
+  return "";
+}
+
+/** GitHub login from a profile link such as "/octocat" or "https://github.com/apps/dependabot". */
+function loginFromHref(el: Element | null): string {
+  const href = el?.getAttribute("href") || "";
+  if (!href) return "";
+  try {
+    const parts = new URL(href, "https://github.com").pathname.split("/").filter(Boolean);
+    if (parts[0] === "apps" && parts[1]) return parts[1];
+    if (parts.length === 1) return parts[0]!;
+  } catch {
+    /* ignore malformed href */
+  }
+  return "";
 }
 
 function githubDiffFiles(doc: Document): DiffFileSummary[] {
@@ -252,6 +298,75 @@ function githubDiffFiles(doc: Document): DiffFileSummary[] {
   return files;
 }
 
+/**
+ * React issue view (github.com/<owner>/<repo>/issues/<n> as served since 2025).
+ * The opening post is [data-testid="issue-body"]; comments are
+ * [data-testid^="comment-viewer-outer-box-"]. Author links show the display
+ * name, so the login is read from the profile href. Timestamps are rendered
+ * by <relative-time> without a datetime attribute in the server HTML, so the
+ * visible date text is used when no datetime is present.
+ */
+function extractReactIssue(doc: Document, url: string): ExtractedThread | null {
+  const bodyRoot = doc.querySelector("[data-testid='issue-body']");
+  if (!bodyRoot) return null;
+  const parsed = parseThreadUrl(url);
+  const title = githubTitle(doc);
+  if (!title) return null;
+
+  const authorEl = bodyRoot.querySelector("[data-testid='issue-body-header-author']");
+  const author = loginFromHref(authorEl) || textOf(authorEl).replace(/^@/, "");
+  const createdAt = datetimeOf(bodyRoot.querySelector("[data-testid='issue-body-header-link'], relative-time, time"));
+  const bodyEl =
+    bodyRoot.querySelector("[data-testid='issue-body-viewer'] [data-testid='markdown-body']") ||
+    bodyRoot.querySelector("[data-testid='markdown-body']") ||
+    bodyRoot.querySelector(".markdown-body");
+  const body = elementText(bodyEl);
+
+  const comments: ThreadComment[] = [];
+  const boxes = Array.from(doc.querySelectorAll("[data-testid^='comment-viewer-outer-box']"));
+  boxes.forEach((box, index) => {
+    const header = box.querySelector("[data-testid='comment-header']") || box;
+    const idEl = header.id ? header : box.querySelector("[id^='issuecomment-'], [id^='discussion_r']");
+    const authorLink =
+      header.querySelector("[data-testid='comment-header-left-side-items'] a[href]") ||
+      header.querySelector("a[data-testid='avatar-link']") ||
+      header.querySelector("a[href]");
+    const who = loginFromHref(authorLink) || textOf(authorLink).replace(/^@/, "");
+    const bodyNode =
+      box.querySelector("[data-testid='markdown-body']") ||
+      box.querySelector(".markdown-body");
+    const text = elementText(bodyNode);
+    if (!text) return;
+    const badge = hasBotBadge(header);
+    const role = roleOf(header);
+    const comment: ThreadComment = {
+      id: idEl?.id || `comment-${index + 1}`,
+      author: who,
+      isBot: isBotAuthor(who, badge) || /\/apps\//.test(authorLink?.getAttribute("href") || ""),
+      createdAt: datetimeOf(header.querySelector("[data-testid='comment-header-left-side-items'] relative-time, relative-time, time")),
+      body: text,
+      selected: true,
+    };
+    if (role) comment.authorRole = role;
+    comments.push(comment);
+  });
+
+  const thread: ExtractedThread = {
+    kind: parsed?.kind ?? "issue",
+    url,
+    repo: parsed?.repo ?? "",
+    number: parsed?.number ?? 0,
+    title,
+    state: githubState(doc),
+    author,
+    createdAt,
+    labels: githubLabels(doc),
+    body,
+    comments,
+  };
+  return thread;
+}
+
 function extractGitHub(doc: Document, url: string): ExtractedThread | null {
   const parsed = parseThreadUrl(url);
   const title = githubTitle(doc);
@@ -270,13 +385,15 @@ function extractGitHub(doc: Document, url: string): ExtractedThread | null {
   timeline.forEach((el, index) => {
     const bodyText = elementText(commentBodyEl(el));
     const who = commentAuthor(el);
-    const when = datetimeOf(el.querySelector("relative-time, time"));
+    const when = commentTime(el);
     if (index === 0) {
       body = bodyText;
       author = who;
       createdAt = when;
       return;
     }
+    // Collapsed review threads and event containers carry no comment body.
+    if (!bodyText) return;
     const badge = hasBotBadge(el);
     const role = roleOf(el);
     const comment: ThreadComment = {
@@ -330,5 +447,10 @@ function extractGitHub(doc: Document, url: string): ExtractedThread | null {
 export function extractGitHubThread(doc: Document, url: string): ExtractedThread | null {
   const annotated = extractAnnotated(doc, url);
   if (annotated) return annotated;
+  // Only issue and pull request pages are threads. Other GitHub pages often
+  // contain an <h1>, which must not be treated as a thread title.
+  if (!parseThreadUrl(url)) return null;
+  const react = extractReactIssue(doc, url);
+  if (react) return react;
   return extractGitHub(doc, url);
 }

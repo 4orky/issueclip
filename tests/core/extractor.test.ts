@@ -136,4 +136,84 @@ describe("DOM extraction", () => {
     document.body.innerHTML = "<main><p>Not an issue</p></main>";
     expect(extractGitHubThread(document, "https://github.com/acme/demo")).toBeNull();
   });
+
+  it("reads the React issue view, including comments and label tokens", () => {
+    document.body.innerHTML = `
+      <h1 data-component="PH_Title"><bdi class="markdown-title" data-testid="issue-title">Pool exhausted</bdi></h1>
+      <span data-testid="header-state" data-status="open">Open</span>
+      <div data-testid="issue-labels"><a href="/acme/demo/issues?q=label%3Abug"><span>bug</span></a></div>
+      <div data-testid="issue-body">
+        <a data-testid="issue-body-header-author" href="/alice">Alice Example (alice)</a>
+        <a data-testid="issue-body-header-link" href="#issue-1"><relative-time>on Dec 25, 2026</relative-time></a>
+        <div data-testid="issue-body-viewer"><div data-testid="markdown-body" class="markdown-body"><p>Opening text.</p></div></div>
+      </div>
+      <div class="react-issue-comment">
+        <div data-testid="comment-viewer-outer-box-IC_abc">
+          <div id="issuecomment-42" data-testid="comment-header">
+            <div data-testid="comment-header-left-side-items">
+              <a href="/bob" data-testid="avatar-link">Bob (bob)</a>
+              <a href="#issuecomment-42"><relative-time>on Dec 26, 2026</relative-time></a>
+            </div>
+            <span data-testid="comment-subject-author">Member</span>
+          </div>
+          <div data-testid="markdown-body" class="markdown-body"><p>Confirmed locally.</p></div>
+        </div>
+      </div>
+      <div data-testid="comment-viewer-outer-box-IC_hidden">
+        <div id="issuecomment-43" data-testid="comment-header">
+          <div data-testid="comment-header-left-side-items"><a href="/carol">carol</a><span>Hidden as off-topic</span></div>
+        </div>
+      </div>
+    `;
+    const thread = extractGitHubThread(document, "https://github.com/acme/demo/issues/7");
+    expect(thread).not.toBeNull();
+    expect(thread!.kind).toBe("issue");
+    expect(thread!.title).toBe("Pool exhausted");
+    expect(thread!.author).toBe("alice");
+    expect(thread!.createdAt).toBe("Dec 25, 2026");
+    expect(thread!.labels).toEqual(["bug"]);
+    expect(thread!.body).toContain("Opening text.");
+    expect(thread!.comments).toHaveLength(1);
+    expect(thread!.comments[0]).toMatchObject({
+      id: "issuecomment-42",
+      author: "bob",
+      authorRole: "Member",
+      createdAt: "Dec 26, 2026",
+    });
+    expect(thread!.comments[0]!.body).toContain("Confirmed locally.");
+  });
+
+  it("reads the current pull request header without branch names, and review timestamps", () => {
+    document.body.innerHTML = `
+      <h1 data-component="Heading"><span class="markdownTitle__x">Handle BOM</span><span class="sr-only"> - #19000</span></h1>
+      <h2 data-component="PH_Title"><a href="#top"><span>Handle BOM</span></a><span>#19000</span> merged 3 commits into main from fork</h2>
+      <span data-component="StateLabel" data-status="pullMerged">Merged</span>
+      <div class="timeline-comment" id="issue-9">
+        <a class="author" href="/erin">Erin Example (erin)</a>
+        <relative-time datetime="2026-05-01T00:00:00Z"></relative-time>
+        <div class="comment-body">Please review.</div>
+      </div>
+      <div class="js-comment" id="pullrequestreview-5">
+        <a class="js-timestamp"><relative-time datetime="2026-05-02T00:00:00Z"></relative-time></a>
+        <div class="timeline-comment-group timeline-comment" id="pullrequestreview-5">
+          <a class="author" href="/frank">frank</a>
+          <div class="comment-body">Add a test.</div>
+        </div>
+      </div>
+      <div class="review-thread-component js-comment-container"><span>Resolved thread</span></div>
+    `;
+    const thread = extractGitHubThread(document, "https://github.com/acme/demo/pull/19000");
+    expect(thread!.kind).toBe("pr");
+    expect(thread!.title).toBe("Handle BOM");
+    expect(thread!.state).toBe("Merged");
+    expect(thread!.author).toBe("erin");
+    expect(thread!.comments).toHaveLength(1);
+    expect(thread!.comments[0]!.createdAt).toBe("2026-05-02T00:00:00Z");
+  });
+
+  it("returns null on GitHub pages that are not an issue or pull request", () => {
+    document.body.innerHTML = "<h1>Repositories</h1><div class=\"markdown-body\">readme</div>";
+    expect(extractGitHubThread(document, "https://github.com/acme/demo")).toBeNull();
+    expect(extractGitHubThread(document, "https://github.com/acme/demo/issues")).toBeNull();
+  });
 });

@@ -2,7 +2,7 @@
   "name": "issueclip",
   "version": "0.1.0",
   "private": true,
-  "description": "Clip GitHub Issues & PRs for AI — clean, redacted, on budget.",
+  "description": "Clip GitHub Issues & PRs for AI \u2014 clean, redacted, on budget.",
   "license": "MIT",
   "type": "module",
   "engines": {
@@ -22,5 +22,14 @@
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "vitest": "^5.1.2"
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/4orky/issueclip.git"
+  },
+  "homepage": "https://github.com/4orky/issueclip#readme",
+  "bugs": {
+    "url": "https://github.com/4orky/issueclip/issues"
+  },
+  "author": "Guangde Wu (4orky)"
 }
