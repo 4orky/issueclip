@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en" data-color-mode="light" data-issueclip-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>IssueClip · Offline Demo Playground</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./demo.css" />
+  </head>
+  <body>
+    <div class="demobar" role="region" aria-label="Demo controls">
+      <div class="demobar-left">
+        <span class="demobar-mark">IssueClip</span>
+        <span class="demobar-note">Offline playground · fictional data · nothing leaves this page</span>
+      </div>
+      <div class="demobar-right">
+        <div class="seg" role="group" aria-label="Thread mode">
+          <button type="button" data-mode="issue" data-testid="demo-mode-issue" aria-pressed="true">Issue 模式</button>
+          <button type="button" data-mode="pr" data-testid="demo-mode-pr" aria-pressed="false">PR 模式</button>
+        </div>
+        <div class="seg" role="group" aria-label="Theme">
+          <button type="button" data-theme-btn="light" data-testid="demo-theme-light" aria-pressed="true">浅色</button>
+          <button type="button" data-theme-btn="dark" data-testid="demo-theme-dark" aria-pressed="false">深色</button>
+        </div>
+      </div>
+    </div>
+    <div id="app"></div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

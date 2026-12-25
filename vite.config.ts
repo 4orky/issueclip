@@ -5,6 +5,7 @@ import { defineConfig, build, type Plugin } from "vite";
  * MV3 content scripts cannot be ES modules, so the content script is bundled
  * separately as a single IIFE (dist/content.js) after the popup build.
  * The popup is emitted at dist/src/popup/index.html, matching manifest.json.
+ * The offline demo playground is emitted at dist/demo/index.html.
  * public/manifest.json is copied to dist/manifest.json by Vite.
  */
 function contentScriptBundle(): Plugin {
@@ -41,6 +42,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         popup: resolve(import.meta.dirname, "src/popup/index.html"),
+        demo: resolve(import.meta.dirname, "demo/index.html"),
       },
     },
   },
