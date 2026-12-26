@@ -1,6 +1,6 @@
 {
   "name": "issueclip",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Clip GitHub Issues & PRs for AI \u2014 clean, redacted, on budget.",
   "license": "MIT",

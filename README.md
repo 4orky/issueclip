@@ -49,7 +49,7 @@ The demo is a fictional Issue `#418` and Pull Request `#422` in `acme-lab/edge-c
 
 ## Features
 
-### Implemented (v0.1.0)
+### Implemented (v0.1.1)
 
 - Side drawer injected in an open Shadow DOM on GitHub Issue and Pull Request pages, so page styles and extension styles stay separate. The drawer follows GitHub light/dark appearance.
 - Works with the current React Issue view and the Pull Request conversation view, including client-side navigation between GitHub pages.
@@ -67,7 +67,7 @@ The drawer and popup interface is currently in Simplified Chinese.
 
 ### Planned / Roadmap
 
-These are not implemented in v0.1.0:
+These are not implemented in v0.1.1:
 
 - English UI for the drawer and popup.
 - Firefox support.

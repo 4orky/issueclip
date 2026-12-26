@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "IssueClip",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Clip GitHub Issues & PRs for AI — clean, redacted, on budget.",
   "permissions": [
     "activeTab",

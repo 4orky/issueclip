@@ -49,7 +49,7 @@ npx vite preview
 
 ## 功能
 
-### 已实现（v0.1.0）
+### 已实现（v0.1.1）
 
 - 在 GitHub Issue 和 Pull Request 页面通过开放的 Shadow DOM 注入侧边抽屉，页面样式与扩展样式互不影响。抽屉会跟随 GitHub 的浅色 / 深色外观。
 - 支持当前的 React Issue 页面和 Pull Request 讨论页，也支持 GitHub 站内的无刷新跳转。
@@ -67,7 +67,7 @@ npx vite preview
 
 ### 计划中
 
-以下功能在 v0.1.0 中**尚未实现**：
+以下功能在 v0.1.1 中**尚未实现**：
 
 - 抽屉和弹窗的英文界面。
 - Firefox 支持。
