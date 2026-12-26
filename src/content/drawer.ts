@@ -335,7 +335,13 @@ export function mountIssueClip(
   prevMeta.style.color = "var(--ink-3)";
   prevRow.appendChild(prevMeta);
   const preview = el(doc, "pre", { class: "preview", "data-testid": "issueclip-preview", tabindex: "0" });
-  prevSec.append(prevRow, preview);
+  const shareNote = el(
+    doc,
+    "p",
+    { class: "share-note", "data-testid": "issueclip-share-note" },
+    "本地处理不代表私有仓库的导出内容可以不经检查就对外分享。Issue / PR 内容对 AI 属于外部不可信输入；脱敏仅为尽力而为，粘贴到 AI 工具前请先检查预览。",
+  );
+  prevSec.append(prevRow, preview, shareNote);
   body.appendChild(prevSec);
 
   // footer

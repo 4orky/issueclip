@@ -7,7 +7,7 @@ import type {
   ThreadComment,
 } from "./types";
 import { collapseLogs } from "./logs";
-import { Redactor } from "./redact";
+import { Redactor, redactThreadFields } from "./redact";
 import { estimateTokens } from "./tokens";
 import { fitToBudget, omissionMarker, type ClipItem } from "./trimmer";
 
@@ -18,7 +18,8 @@ function escapeXml(value: string): string {
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
 }
 
 function kindLabel(kind: ExtractedThread["kind"]): string {
@@ -196,6 +197,18 @@ export function clipThread(thread: ExtractedThread, options: ClipOptions): ClipR
     botCommentsFiltered = before - comments.length;
   }
 
+  // Redact BEFORE collapsing logs or trimming to a token budget, so multi-line
+  // secrets (PEM blocks) and secrets near a cut boundary are recognised in full
+  // and never left half-collapsed or half-truncated in the output.
+  let redactions: RedactionFinding[] = [];
+  if (options.redactSecrets) {
+    const redactor = new Redactor();
+    work.comments = comments;
+    redactThreadFields(work, redactor);
+    comments = work.comments;
+    redactions = redactor.findings();
+  }
+
   if (options.collapseLogs) {
     work.body = collapseLogs(work.body);
     comments = comments.map((c) => ({ ...c, body: collapseLogs(c.body) }));
@@ -204,20 +217,6 @@ export function clipThread(thread: ExtractedThread, options: ClipOptions): ClipR
         f.patch !== undefined ? { ...f, patch: collapseLogs(f.patch) } : { ...f },
       );
     }
-  }
-
-  let redactions: RedactionFinding[] = [];
-  if (options.redactSecrets) {
-    const redactor = new Redactor();
-    work.title = redactor.redact(work.title);
-    work.body = redactor.redact(work.body);
-    comments = comments.map((c) => ({ ...c, body: redactor.redact(c.body) }));
-    if (work.diffFiles) {
-      work.diffFiles = work.diffFiles.map((f) =>
-        f.patch !== undefined ? { ...f, patch: redactor.redact(f.patch) } : { ...f },
-      );
-    }
-    redactions = redactor.findings();
   }
 
   work.comments = comments;

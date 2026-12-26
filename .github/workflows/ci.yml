@@ -5,6 +5,7 @@ on:
     branches: [main]
     tags: ["v*"]
   pull_request:
+  workflow_dispatch:
 
 jobs:
   check:
@@ -25,3 +26,28 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run check:secrets
+
+  e2e:
+    name: e2e (headless Chrome, ubuntu-latest, node 22)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Locate Chrome / Chromium
+        shell: bash
+        run: |
+          for c in google-chrome google-chrome-stable chromium chromium-browser; do
+            if command -v "$c" >/dev/null 2>&1; then
+              echo "CHROME_PATH=$(command -v "$c")" >> "$GITHUB_ENV"
+              "$c" --version
+              exit 0
+            fi
+          done
+          echo "No Chrome/Chromium found on runner" >&2
+          exit 1
+      - run: npm run test:e2e

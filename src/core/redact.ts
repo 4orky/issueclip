@@ -42,17 +42,18 @@ function group(kind: string, re: RegExp, groupIndex: number, accept?: (secret: s
       const secret = m[groupIndex];
       if (secret === undefined || secret.length === 0) return null;
       if (accept && !accept(secret)) return null;
-      const start = m.index + m[0].indexOf(secret);
-      // indexOf finds the first occurrence; for password-in-URI the secret is unique enough,
-      // but compute from groups by scanning if prefix contains the same text.
+      // Use the exact capture position. Searching for the secret text with
+      // indexOf would pick the username when username and password are identical
+      // (e.g. postgres://demo_user:demo_user@host), leaving the password exposed.
       const prefixLen = groupOffset(m, groupIndex);
-      return { secret, start: m.index + (prefixLen >= 0 ? prefixLen : m[0].indexOf(secret)) };
+      if (prefixLen < 0) return null;
+      return { secret, start: m.index + prefixLen };
     },
   };
 }
 
 function groupOffset(m: RegExpExecArray, groupIndex: number): number {
-  // Reconstruct offset by walking the match text using indices if available.
+  // Rules that capture a group use the `d` flag, so indices are available.
   const withIndices = m as RegExpExecArray & { indices?: Array<[number, number] | undefined> };
   const idx = withIndices.indices?.[groupIndex];
   if (idx) return idx[0] - m.index;
@@ -100,13 +101,13 @@ const RULES: Rule[] = [
   // Credentials embedded in DB / service URIs: redact the password only.
   group(
     "DB_PASSWORD",
-    /\b(?:postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|redis|rediss|amqp|amqps):\/\/[^\s:/@]+:([^\s/@]+)@/gi,
+    /\b(?:postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|redis|rediss|amqp|amqps):\/\/[^\s:/@]+:([^\s/@]+)@/gid,
     1,
     (s) => s.length >= 1 && !looksLikePlaceholder(s) && !/^\$/.test(s),
   ),
   group(
     "BEARER_TOKEN",
-    /\bBearer\s+([A-Za-z0-9\-._~+/=]{16,})/g,
+    /\bBearer\s+([A-Za-z0-9\-._~+/=]{16,})/gdi,
     1,
     bearerOk,
   ),
@@ -216,17 +217,47 @@ export function redactText(text: string): RedactionResult {
   return { text: out, findings: r.findings() };
 }
 
+function redactOptional(r: Redactor, value: string | undefined): string | undefined {
+  return value === undefined ? undefined : r.redact(value);
+}
+
+/**
+ * Redact every string field of a thread that can end up in Markdown or XML
+ * output: title, URL, repository, state, author, timestamps, labels, body,
+ * comment ids/authors/roles/paths/bodies, and changed-file paths and patches.
+ * Mutates `thread` in place; callers pass a copy.
+ */
+export function redactThreadFields(thread: ExtractedThread, r: Redactor): void {
+  thread.title = r.redact(thread.title);
+  thread.url = r.redact(thread.url);
+  thread.repo = r.redact(thread.repo);
+  thread.state = r.redact(thread.state);
+  thread.author = r.redact(thread.author);
+  thread.createdAt = r.redact(thread.createdAt);
+  thread.labels = thread.labels.map((label) => r.redact(label));
+  thread.body = r.redact(thread.body);
+  for (const c of thread.comments) {
+    c.id = r.redact(c.id);
+    c.author = r.redact(c.author);
+    const role = redactOptional(r, c.authorRole);
+    if (role !== undefined) c.authorRole = role;
+    c.createdAt = r.redact(c.createdAt);
+    const filePath = redactOptional(r, c.filePath);
+    if (filePath !== undefined) c.filePath = filePath;
+    c.body = r.redact(c.body);
+  }
+  if (thread.diffFiles) {
+    for (const f of thread.diffFiles) {
+      f.path = r.redact(f.path);
+      if (f.patch !== undefined) f.patch = r.redact(f.patch);
+    }
+  }
+}
+
 /** Return a deep-copied thread with secrets replaced. The input is not mutated. */
 export function redactThread(thread: ExtractedThread): { thread: ExtractedThread; findings: RedactionFinding[] } {
   const copy = structuredClone(thread);
   const r = new Redactor();
-  copy.title = r.redact(copy.title);
-  copy.body = r.redact(copy.body);
-  for (const c of copy.comments) c.body = r.redact(c.body);
-  if (copy.diffFiles) {
-    for (const f of copy.diffFiles) {
-      if (f.patch !== undefined) f.patch = r.redact(f.patch);
-    }
-  }
+  redactThreadFields(copy, r);
   return { thread: copy, findings: r.findings() };
 }

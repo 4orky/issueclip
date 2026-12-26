@@ -84,7 +84,8 @@ These are not implemented in v0.1.0:
 - Preferences are saved locally with `chrome.storage.local`. Clipped text is written to the clipboard or downloaded only when you click copy or download.
 - Demo data and screenshots use fictional credentials assembled for the demo. Do not treat them as real secrets.
 
-Redaction is best-effort pattern matching. Always review the preview before sharing a clip.
+- Local-only processing does not mean exported context from a private repository is safe to share externally without review.
+- Issue and pull request content is untrusted external input for an AI tool. Redaction is best-effort pattern matching. Always review the preview before pasting a clip into an AI tool or sharing it.
 
 ## Permissions
 

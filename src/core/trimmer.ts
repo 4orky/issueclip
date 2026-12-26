@@ -195,7 +195,39 @@ export function fitToBudget(
     trimmed = true;
   }
 
-  if (estimateTokens(output) > budget) {
+  if (estimateTokens(output) > budget && options.format === "xml") {
+    // XML must stay well-formed under any budget, so never slice the serialized
+    // string. Reduce the structure instead: drop remaining comments, then shrink
+    // metadata fields and the title inside their elements. If even the minimal
+    // document exceeds the budget, return it intact (it may exceed the budget).
+    if (kept.size > 0) {
+      kept.clear();
+      output = render();
+      trimmed = true;
+    }
+    const shrinkField = (field: "url" | "repo" | "state" | "author" | "createdAt" | "title") => {
+      if (estimateTokens(output) <= budget) return;
+      const current = working[field];
+      if (!current) return;
+      const shrunk = shrinkText(current, budget, (next) =>
+        format({ ...working, [field]: next }, itemsFromKept(comments, kept, budget)),
+      );
+      working = { ...working, [field]: shrunk.text };
+      output = shrunk.output;
+      trimmed = true;
+    };
+    if (estimateTokens(output) > budget && working.labels.length > 0) {
+      working = { ...working, labels: [] };
+      output = render();
+      trimmed = true;
+    }
+    for (const field of ["createdAt", "url", "state", "author", "repo", "title"] as const) shrinkField(field);
+    if (estimateTokens(output) > budget && working.body) {
+      working = { ...working, body: "" };
+      output = render();
+      trimmed = true;
+    }
+  } else if (estimateTokens(output) > budget) {
     const shrunk = shrinkText(output, budget, (next) => next);
     output = shrunk.output;
     trimmed = true;
